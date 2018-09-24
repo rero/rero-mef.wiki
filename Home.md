@@ -1,1 +1,1 @@
-Welcome to the rero-mef wiki!
+See our [public help](https://github.com/rero/rero-mef/wiki/Public-help) about MEF!
