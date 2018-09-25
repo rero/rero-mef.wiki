@@ -4,4 +4,4 @@ MEF will be used as an authority or entity file in RERO ILS, but the aim is also
 
 MEF is created, as its sister project RERO ILS, on the basis of the [Invenio 3](https://invenio-software.org/) framework.
 
-This prototype is still in the development stage and is regularily updated with new features and data. The source code and the release notes are available on [Github](https://github.com/rero/rero-mef).
+This prototype is still in the development stage and is regularly updated with new features and data. The source code and the release notes are available on [Github](https://github.com/rero/rero-mef).
