@@ -5,3 +5,7 @@ MEF is not an end user service. It is an API for requests by other systems. Here
    * source records from GND: https://mef.test.rero.ch/api/gnd
    * source records from RERO: https://mef.test.rero.ch/api/rero
 * For a query in MEF records: https://mef.test.rero.ch/api/mef/?q=Cavallieri
+
+A visualisation of MEF records for librarians is available through RERO ILS
+* Go to https://ils.test.rero.ch/editor/search/pers?
+* Log in as a librarian: user name "reroilstest@gmail.com", password "123456"
