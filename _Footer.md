@@ -1,1 +1,1 @@
-—— [rero.ch](https://www.rero.ch/) | [Twitter](https://twitter.com/reroplus) | [Gitter](https://gitter.im/rero/reroils) —— [RERO+ catalogue](https://bib.rero.ch/) | [RERO ILS test version](http://ils.test.rero.ch/) | [RERO DOC](http://doc.rero.ch/) ——
+—— [rero.ch](https://www.rero.ch/) | [Twitter](https://twitter.com/reroplus) | [Gitter](https://gitter.im/rero/reroils) —— [RERO+ catalogue](https://bib.rero.ch/) | [RERO ILS test version](http://ils.test.rero.ch/) | [SONAR](http://sonar.ch/) ——
