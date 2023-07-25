@@ -24,6 +24,13 @@ echo $index_name
 poetry run invenio rero es index move ${name} $index_name concepts_mef-mef-concept-v0.0.1-20230725 -v
 poetry run invenio index delete $index_name
 
+name=viaf
+index_name=`poetry run invenio rero es index info -i ${name}`
+echo $index_name
+poetry run invenio rero es index move ${name} $index_name viaf-viaf-v0.0.1-20230725 -v
+poetry run invenio index delete $index_name
+
+
 poetry run invenio rero es index update-mapping
 ```
 
