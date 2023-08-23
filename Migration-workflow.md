@@ -41,7 +41,7 @@ poetry run invenio oaiharvester harvestname -n places.idref -o -5 -f 1990-01-01
 poetry run invenio oaiharvester harvestname -n concepts.idref -o -5 -f 1990-01-01
 ```
 
-Create new kubernets CronJob for places.
+### create new kubernets CronJob for places.
 
 
 ## `v0.11.0` --> `v0.12.0`
