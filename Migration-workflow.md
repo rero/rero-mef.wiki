@@ -1,5 +1,49 @@
 # Migration workflow steps
 
+## `v0.12.0` --> `v0.13.0``
+
+### create ES mapping
+```shell
+poetry run invenio index create  -b rero_mef/places/mef/mappings/v7/places_mef/mef-place-v0.0.1.json 'places_mef-mef-place-v0.0.1-20230823'
+poetry run invenio index create  -b rero_mef/places/idref/mappings/v7/places_idref/idref-place-v0.0.1.json 'places_idref-idref-place-v0.0.1-20230823'
+```
+#### aliases
+```python
+from invenio_search import current_search_client
+current_search_client.indices.put_alias('places_mef-mef-place-v0.0.1-20230823', 'places_mef')
+current_search_client.indices.put_alias('places_mef-mef-place-v0.0.1-20230823', 'places_mef-mef-place-v0.0.1')
+current_search_client.indices.put_alias('places_idref-idref-place-v0.0.1-20230823', 'places_idref')
+current_search_client.indices.put_alias('places_idref-idref-place-v0.0.1-20230823', 'places_idref-idref-place-v0.0.1')
+
+```
+#### test mapping
+```shell
+poetry run invenio rero es index update-mapping
+```
+
+###  create DB tables
+```
+poetry run invenio db create
+```
+
+### OAIHarvesterConfig
+```shell
+poetry run invenio oaiharvester initconfig ./data/oaisources.yml
+```
+
+### populate places
+```shell
+poetry run invenio oaiharvester harvestname -n places.idref -o -5 -f 1990-01-01
+````
+
+### populte timelaps
+```shell
+poetry run invenio oaiharvester harvestname -n concepts.idref -o -5 -f 1990-01-01
+```
+
+Create new kubernets CronJob for places.
+
+
 ## `v0.11.0` --> `v0.12.0`
 
 ### update ES mapping
