@@ -1,6 +1,6 @@
 # Migration workflow steps
 
-## `v0.12.0` --> `v0.13.0``
+## `v0.12.0` --> `v0.14.0``
 
 ### create ES mapping
 ```shell
