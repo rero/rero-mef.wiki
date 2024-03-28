@@ -1,5 +1,18 @@
 # Migration workflow steps
 
+## `v0.14.0` --> `v0.15.0`
+
+### Mapping ###
+#### Elasticsearch ####
+```shell
+poetry run invenio rero es index update-mapping
+```
+
+#### Database ####
+```shell
+poetry run invenio alembic upgrade
+```
+
 ## `v0.12.0` --> `v0.14.0`
 
 ### create ES mapping
