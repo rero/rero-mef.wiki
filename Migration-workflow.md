@@ -11,6 +11,10 @@ poetry run invenio rero es index update-mapping
 #### Database ####
 ```shell
 poetry run invenio alembic upgrade
+
+# on `eponine` clean WAL
+ls -ltr /database/archive/
+pg_archivecleanup /database/archive/`last file from archive`
 ```
 
 ## `v0.12.0` --> `v0.14.0`
