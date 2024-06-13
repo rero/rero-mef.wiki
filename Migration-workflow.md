@@ -13,7 +13,7 @@ poetry run invenio rero es index update-mapping
 poetry run invenio db create
 poetry run invenio alembic upgrade
 
-# on `eponine` clean WAL
+# on `gelatine` (`eponine` test) clean WAL
 ls -ltr /database/archive/
 pg_archivecleanup /database/archive/`last file from archive`
 ```
