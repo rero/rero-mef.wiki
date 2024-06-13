@@ -10,6 +10,7 @@ poetry run invenio rero es index update-mapping
 
 #### Database ####
 ```shell
+poetry run invenio db create
 poetry run invenio alembic upgrade
 
 # on `eponine` clean WAL
