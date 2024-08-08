@@ -1,5 +1,72 @@
 # Migration workflow steps
 
+## `v0.15.0` --> `v0.16.0` (TODO)
+
+### DB
+#### create new tables
+```shell
+poetry run invenio db create
+```
+
+### Mapping ###
+#### Elasticsearch ####
+```shell
+poetry run invenio rero es index update-mapping
+```
+
+### create ES mapping
+```shell
+poetry run invenio index create  -b rero_mef/places/gnd/mappings/v7/places_gnd/gnd-place-v0.0.1.json 'places_gnd-gnd-place-v0.0.1-20240808'
+poetry run invenio index create  -b rero_mef/concepts/gnd/mappings/v7/concepts_gnd/gnd-concept-v0.0.1.json 'concepts_gnd-gnd-concept-v0.0.1-20240808'
+
+```
+#### aliases
+```python
+from invenio_search import current_search_client
+current_search_client.indices.put_alias('places_gnd-gnd-place-v0.0.1-20240808', 'places_gnd')
+current_search_client.indices.put_alias('places_gnd-gnd-place-v0.0.1-20240808', 'places_gnd-gnd-place-v0.0.1')
+current_search_client.indices.put_alias('concepts_gnd-gnd-concept-v0.0.1-20240808', 'concepts_gnd')
+current_search_client.indices.put_alias('concepts_gnd-gnd-concept-v0.0.1-20240808', 'concepts_gnd-gnd-concept-v0.0.1')
+
+```
+
+### move indexes
+```shell
+index_name=`poetry run invenio rero es index info -i concepts_idref`
+echo $index_name
+poetry run invenio rero es index move concepts_idref $index_name concepts_idref-idref_concept-v1.0.0-20240808 -v
+poetry run invenio index delete $index_name
+
+index_name=`poetry run invenio rero es index info -i concepts_rero`
+echo $index_name
+poetry run invenio rero es index move concepts_rero $index_name concepts_rero-rero_concept-v1.0.0-20240808 -v
+poetry run invenio index delete $index_name
+
+index_name=`poetry run invenio rero es index info -i places_idref`
+echo $index_name
+poetry run invenio rero es index move places_idref $index_name places_idref-idref_place-v1.0.0-20240808 -v
+poetry run invenio index delete $index_name
+```
+
+#### test mapping
+```shell
+poetry run invenio rero es index update-mapping
+```
+
+
+#### Database ####
+```shell
+poetry run invenio alembic upgrade
+```
+
+#### OAI Harvesting ####
+```shell
+poetry run invenio oaiharvester harvestname -n concepts.gnd -o -5 -f 1990-01-01
+poetry run invenio oaiharvester harvestname -n concepts.idref -o -5 -f 1990-01-01
+poetry run invenio oaiharvester harvestname -n places.gnd -o -5 -f 1990-01-01
+poetry run invenio oaiharvester harvestname -n places.idref -o -5 -f 1990-01-01
+```
+
 ## `v0.14.0` --> `v0.15.0`
 
 ### Mapping ###
