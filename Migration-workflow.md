@@ -61,6 +61,8 @@ poetry run invenio alembic upgrade
 
 #### OAI Harvesting ####
 ```shell
+poetry run invenio oaiharvester initconfig ./data/oaisources.yml -u
+
 poetry run invenio oaiharvester harvestname -n concepts.gnd -o -5 -f 1990-01-01
 poetry run invenio oaiharvester harvestname -n concepts.idref -o -5 -f 1990-01-01
 poetry run invenio oaiharvester harvestname -n places.gnd -o -5 -f 1990-01-01
