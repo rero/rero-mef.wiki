@@ -2,6 +2,12 @@
 
 ## `v0.15.0` --> `v0.16.0` (TODO)
 
+### RABBITMQ
+```shell
+# after docker compose down
+sudo rm -rf /data/ils/prod/mq/*
+```
+
 ### DB
 #### create new tables
 ```shell
