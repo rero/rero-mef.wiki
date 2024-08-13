@@ -2,7 +2,7 @@
 
 ## `v0.15.0` --> `v0.16.0` (TODO)
 
-### RABBITMQ
+### Clean RABBITMQ
 ```shell
 # after docker compose down
 sudo rm -rf /data/ils/prod/mq/*
