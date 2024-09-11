@@ -42,6 +42,11 @@ echo $index_name
 poetry run invenio rero es index move concepts_rero $index_name concepts_rero-rero_concept-v1.0.0-20240808 -v
 poetry run invenio index delete $index_name
 
+index_name=`poetry run invenio rero es index info -i concepts_mef`
+echo $index_name
+poetry run invenio rero es index move concepts_rero $index_name concepts_mef-mef_concept-v1.0.0-20240808 -v
+poetry run invenio index delete $index_name
+
 index_name=`poetry run invenio rero es index info -i places_idref`
 echo $index_name
 poetry run invenio rero es index move places_idref $index_name places_idref-idref_place-v1.0.0-20240808 -v
