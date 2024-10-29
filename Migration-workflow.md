@@ -1,6 +1,6 @@
 # Migration workflow steps
 
-## `v0.15.0` --> `v0.16.0` (TODO)
+## `v0.15.0` --> `v0.16.0`
 
 ### DB
 #### create new tables
