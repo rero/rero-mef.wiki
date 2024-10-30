@@ -67,9 +67,6 @@ poetry run invenio alembic upgrade
 #### OAI Harvesting ####
 ```shell
 poetry run invenio oaiharvester initconfig ./data/oaisources.yml -u
-poetry run invenio oaiharvester set-last-run -n concepts.gnd -d 2023-10-01
-poetry run invenio oaiharvester set-last-run -n places.gnd -d 2023-10-01
-
 poetry run invenio oaiharvester harvestname -n concepts.idref -o -5 -f 2023-10-01
 poetry run invenio oaiharvester harvestname -n concepts.gnd -o -5 -f 2023-10-01
 poetry run invenio oaiharvester harvestname -n places.idref -o -5 -f 2023-10-01
