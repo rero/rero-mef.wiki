@@ -4,7 +4,7 @@
 
 ### Database ###
 
-#### Clean alembic db from ìnvenio_oaiserver`
+#### Clean alembic db from `invenio_oaiserver`
 ```python
 from invenio_db import db
 from sqlalchemy import text
