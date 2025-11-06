@@ -1,5 +1,29 @@
 # Migration workflow steps
 
+## `v0.16.0` --> `v0.17.0`
+
+### Database ###
+
+#### Clean alembic db from ìnvenio_oaiserver`
+```python
+from invenio_db import db
+from sqlalchemy import text
+db.session.execute(text("DELETE from alembic_version where version_num = '5d25c1981985'"))
+db.session.commiz()
+```
+
+#### Upgrade alembic
+```shell
+uv run invenio alembic upgrade
+```
+
+### ES ###
+
+#### test mapping
+```shell
+uv run invenio rero es index update-mapping
+```
+
 ## `v0.15.0` --> `v0.16.0`
 
 ### DB
