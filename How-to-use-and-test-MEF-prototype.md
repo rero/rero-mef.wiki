@@ -5,9 +5,8 @@ MEF is not an end user service. It is an API for requests by other systems. Here
    * Places: https://mef.rero.ch/api/places/mef/?resolve=1 / Data from IdRef
 * For a query in MEF records: https://mef.test.rero.ch/api/agents/mef/?q=Cavallieri
 
-A visualisation of MEF records is available through RERO ILS:
+A visualisation of MEF records that are used in ILS is available through [its Authors/Subjects search][5]
 - [Persons][5]
 - [Organisations][6]
 
-[5]: https://bib.rero.ch/global/search/persons?q=
-[6]: https://bib.rero.ch/global/search/corporate-bodies?q=
+[5]: https://bib.rero.ch/global/search/entities?q=*
