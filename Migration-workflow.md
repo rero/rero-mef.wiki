@@ -1,7 +1,16 @@
 # Migration workflow steps
 
-## `v0.17.0` --> `v0.18.0``
+## `v0.17.0` --> `v1.0.1``
 
+#### test mapping
+```shell
+uv run invenio rero es index update-mapping
+```
+
+#### Upgrade alembic
+```shell
+uv run invenio alembic upgrade
+```
 
 ## `v0.16.0` --> `v0.17.0`
 
