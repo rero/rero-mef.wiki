@@ -1,6 +1,6 @@
 # Migration workflow steps
 
-## `v0.17.0` --> `v1.0.1``
+## `v0.17.0` --> `v1.0.1`
 
 #### test mapping
 ```shell
