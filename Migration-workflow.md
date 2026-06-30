@@ -7,9 +7,12 @@
 uv run invenio utils all_mef_alias
 ```
 
-#### test mapping
+#### change mapping
 ```shell
 uv run invenio rero es index update-mapping
+uv run invenio rero es index rebuild concepts_idref
+uv run invenio rero es index rebuild concepts_gnd
+uv run invenio rero es index rebuild concepts_mef
 ```
 
 #### Upgrade alembic
