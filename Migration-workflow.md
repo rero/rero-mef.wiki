@@ -17,6 +17,7 @@ uv run invenio rero es index rebuild places_idref
 uv run invenio rero es index rebuild places_gnd
 uv run invenio rero es index rebuild places_mef
 uv run invenio rero es index rebuild viaf
+uv run invenio rero es index update-mapping
 ```
 
 #### Upgrade alembic
