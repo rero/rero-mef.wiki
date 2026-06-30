@@ -4,7 +4,7 @@
 
 #### all_mef alias
 ```shell
-invenio utils all_mef_alias
+uv run invenio utils all_mef_alias
 ```
 
 #### test mapping
