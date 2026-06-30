@@ -2,6 +2,11 @@
 
 ## `v0.17.0` --> `v1.0.1`
 
+#### all_mef alias
+```shell
+invenio utils all_mef_alias
+```
+
 #### test mapping
 ```shell
 uv run invenio rero es index update-mapping
