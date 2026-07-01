@@ -25,6 +25,42 @@ uv run invenio rero es index update-mapping
 uv run invenio alembic upgrade
 ```
 
+#### Fix stale/missing `deleted` flags on MEF records
+
+   `DeletedStateExtension` (rero_mef/extensions/deleted.py, added in 017580c)
+   propagates a source entity's `deleted` date onto its MEF aggregate, but
+   only runs on record create/commit. MEF records whose linked source was
+   deleted *before* v1.0.1 landed were never touched by it, so their
+   `deleted` field can be stale or missing. Run this once to walk every MEF
+   record, re-run the same propagation logic, and persist+reindex only the
+   ones that actually change:
+
+   ```python
+   # uv run invenio shell
+   from rero_mef.agents.mef.api import AgentMefRecord
+   from rero_mef.concepts.mef.api import ConceptMefRecord
+   from rero_mef.places.mef.api import PlaceMefRecord
+   from rero_mef.extensions.deleted import DeletedStateExtension
+
+   ext = DeletedStateExtension()
+   total = 0
+   for mef_cls in [AgentMefRecord, ConceptMefRecord, PlaceMefRecord]:
+       for record in mef_cls.get_all_records():
+           before = record.get("deleted")
+           if ext._propagate_deleted(record):
+               print(f"{mef_cls.name} {record.pid}: deleted {before!r} -> {record.get('deleted')!r}")
+               record.commit()
+               record.dbcommit(reindex=True)
+               total += 1
+   print(f"Done -- {total} MEF record(s) fixed.")
+   ```
+
+#### VIAF harvesting changed (no script — infra change)
+
+   The old VIAF OAI-PMH pull is non-functional as of 58184d0. The new
+   pull-based `invenio agents harvest-viaf` command needs to be wired into
+   your cron/k8s CronJob outside this repo, or VIAF silently stops updating
+   after the upgrade.
 
 ## `v0.16.0` --> `v0.17.0`
 
