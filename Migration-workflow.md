@@ -2,11 +2,6 @@
 
 ## `v0.17.0` --> `v1.0.1`
 
-#### Upgrade alembic
-```shell
-uv run invenio alembic upgrade
-```
-
 #### all_mef alias
 ```shell
 uv run invenio utils all_mef_alias
@@ -24,6 +19,12 @@ uv run invenio rero es index rebuild places_mef
 uv run invenio rero es index rebuild viaf
 uv run invenio rero es index update-mapping
 ```
+
+#### Upgrade alembic
+```shell
+uv run invenio alembic upgrade
+```
+
 
 ## `v0.16.0` --> `v0.17.0`
 
