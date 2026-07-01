@@ -35,25 +35,41 @@ uv run invenio alembic upgrade
    record, re-run the same propagation logic, and persist+reindex only the
    ones that actually change:
 
-   ```python
-   # uv run invenio shell
-   from rero_mef.agents.mef.api import AgentMefRecord
-   from rero_mef.concepts.mef.api import ConceptMefRecord
-   from rero_mef.places.mef.api import PlaceMefRecord
-   from rero_mef.extensions.deleted import DeletedStateExtension
+```python
+# uv run invenio shell
+from rero_mef.agents.mef.api import AgentMefRecord
+from rero_mef.concepts.mef.api import ConceptMefRecord
+from rero_mef.places.mef.api import PlaceMefRecord
+from rero_mef.extensions.deleted import DeletedStateExtension
 
-   ext = DeletedStateExtension()
-   total = 0
-   for mef_cls in [AgentMefRecord, ConceptMefRecord, PlaceMefRecord]:
-       for record in mef_cls.get_all_records():
-           before = record.get("deleted")
-           if ext._propagate_deleted(record):
-               print(f"{mef_cls.name} {record.pid}: deleted {before!r} -> {record.get('deleted')!r}")
-               record.commit()
-               record.dbcommit(reindex=True)
-               total += 1
-   print(f"Done -- {total} MEF record(s) fixed.")
-   ```
+ext = DeletedStateExtension()
+total = 0
+errors = []
+for mef_cls in [AgentMefRecord, ConceptMefRecord, PlaceMefRecord]:
+    for record in mef_cls.get_all_records():
+        before = record.get("deleted")
+        try:
+            changed = ext._propagate_deleted(record)
+        except Exception as exc:
+            print(f"{mef_cls.name} {record.pid}: SKIPPED ({exc!r})")
+            errors.append((mef_cls.name, record.pid, repr(exc)))
+            continue
+        if changed:
+            print(f"{mef_cls.name} {record.pid}: deleted {before!r} -> {record.get('deleted')!r}")
+            try:
+                record.commit()
+                record.dbcommit(reindex=True)
+                total += 1
+            except Exception as exc:
+                print(f"{mef_cls.name} {record.pid}: SAVE FAILED ({exc!r})")
+                errors.append((mef_cls.name, record.pid, repr(exc)))
+
+print(f"\nDone -- {total} MEF record(s) fixed, {len(errors)} skipped.")
+if errors:
+    print("Skipped (needs manual look — likely a dangling $ref to a purged source entity):")
+    for name, pid, exc in errors:
+        print(f"  {name} {pid}: {exc}")
+```
 
 #### VIAF harvesting changed (no script — infra change)
 
