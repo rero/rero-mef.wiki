@@ -5,21 +5,21 @@
 Run the steps in order. Steps 2 and 3 belong together: the alembic revision
 refuses to start until the mappings of step 2 are in place.
 
-### 1. Put the new index template
-
 The shard and replica counts moved out of the twelve mapping files into a
 registered template, so that a cluster can override them without editing a
-mapping. `init` puts the templates first, and `--force` makes it skip the
-indexes that already exist.
+mapping.
 
-```console
-uv run invenio index init --force
+Do not reach for `invenio index init` here, with or without `--force`: it also
+creates the indexes, and `--force` only passes `ignore=[400]` to the search
+client while the existing-index check in front of it is separate, so on an
+instance that already has its indexes it always ends in
+`IndexAlreadyExistsError`. Put the templates alone, via `uv run invenio shell`:
+
+```python
+from invenio_search import current_search
+for name, response in current_search.put_templates():
+    print(name, response)
 ```
-
-A template applies only when an index is created, so this changes nothing about
-the existing indexes; their replica count was already lowered by hand on
-`mef.test` and `mef`. No index has to be rebuilt either, `number_of_shards`
-being unchanged.
 
 ### 2. Add the concept association fields to the live mappings
 
