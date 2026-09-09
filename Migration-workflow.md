@@ -5,18 +5,29 @@
 Run the steps in order. Steps 2 and 3 belong together: the alembic revision
 refuses to start until the mappings of step 2 are in place.
 
-
 ### 1. Put the new index template
 
 The shard and replica counts moved out of the twelve mapping files into a
 registered template, so that a cluster can override them without editing a
 mapping.
 
+Do not reach for `invenio index init` here, with or without `--force`: it also
+creates the indexes, and `--force` only passes `ignore=[400]` to the search
+client while the existing-index check in front of it is separate, so on an
+instance that already has its indexes it always ends in
+`IndexAlreadyExistsError`. Put the templates alone, via `uv run invenio shell`:
+
 ```python
 from invenio_search import current_search
+
 for name, response in current_search.put_templates():
     print(name, response)
 ```
+
+A template applies only when an index is created, so this changes nothing about
+the existing indexes; their replica count was already lowered by hand on
+`mef.test` and `mef`. No index has to be rebuilt either, `number_of_shards`
+being unchanged.
 
 ### 2. Add the concept association fields to the live mappings
 
@@ -37,48 +48,100 @@ uv run invenio rero es index rebuild concepts_rero
 
 ### 3. Upgrade alembic
 
-Revision `dcdc05a29568` reindexes the three concept sources, rebuilds the
-concept MEF records on the normalised BNF number and drops the ones left
-without entity. It drains the indexing queue in the same process, so this is
-long-running: start it detached, not in a deployment step that can time out.
-
-It refuses to start while a concept index does not map the association fields
-as its mapping file declares, and leaves itself unstamped when it does, so it
-can simply be run again after step 2.
+Revision `dcdc05a29568` changes nothing in the database. It only checks that
+every concept index maps the association fields as its mapping file declares,
+and leaves itself unstamped when one does not, so it can simply be run again
+after step 2. It is quick.
 
 ```console
 uv run invenio alembic upgrade
 ```
 
-### 4. Re-harvest the GND concepts
+The data rebuild it guards is step 4, and the revision does not run it: alembic
+opens a transaction on the migration connection before the first revision runs
+and holds it until the last one returns, while a rebuild of this size never
+touches that connection for hours. The server closes a connection left idle in
+a transaction that long, and the rollback that follows throws away every record
+already committed.
 
-`trans_gnd_bnf_type` is new: it reads the entity subtype GND states in `075 $b`
-under `$2 gndspec` and sets `bnf_type` to `Formangabe GND` or `Sachbegriff
-GND`. Only a harvest runs the transformation again, so the records already in
-the database cannot gain the field any other way; a reindex works from the
-stored JSON and never sees the MARC.
+### 4. Rebuild the concept associations
 
 ```console
-uv run invenio oaiharvester harvestname -n concepts.idref -f 1990-01-01 -5 | tee /data/nfs/mef/harvest_concepts_idref.log
-uv run invenio oaiharvester harvestname -n concepts.gnd -f 1990-01-01 -5 | tee /data/nfs/mef/harvest_concepts_gnd.log
+uv run invenio utils rebuild-concept-association
 ```
 
-`--md5` stays safe: the checksum is computed on the transformed record, so the
-new field changes it and the record is written, while a record that really did
-not change is skipped. This re-harvests the whole set and is long-running.
+This reindexes the three concept sources, which is what fills the association
+fields, then rebuilds every concept MEF record on the normalised BNF number and
+drops the ones left without entity. It drains the indexing queue in the same
+process and runs for hours over hundreds of thousands of records: start it
+detached, not in a deployment step that can time out.
 
-It has to run after the previous step, not before it. A harvest links every
+Each record is committed on its own, so an interrupted run keeps everything it
+did. It prints the pid it stopped on and the command that resumes there, for
+instance:
+
+```console
+uv run invenio utils rebuild-concept-association -t cidref -t cognd -t corero \
+  --no-reindex --from-pid 175232768
+```
+
+`--no-reindex` is what makes a resume cheap, and it is only correct once the
+reindex has run through: it is the reindex that writes the association fields
+the rebuild reads.
+
+### 5. Re-harvest the IdRef and then the GND concepts
+
+Both transformations changed, and only a harvest runs a transformation again:
+a reindex works from the stored JSON and never sees the MARC. Run them in this
+order, IdRef first; the reason is below.
+
+```console
+uv run invenio oaiharvester harvestname -n concepts.idref -f 1990-01-01 -5
+uv run invenio oaiharvester harvestname -n concepts.gnd -f 1990-01-01 -5
+```
+
+On the IdRef side, `trans_idref_identifier` and `trans_idref_relation_pid` now
+keep every `033` ark and every `035 $z` number instead of the latest of each.
+Neither field reliably carries a `$d`, so the old `max()` kept whichever
+happened to come last: a heading that absorbed several BNF records lost all
+their numbers but one, and the ark that survived can be the one naming a record
+whose number did not. `175232768` is such a record, left with the ark of
+`16730386` and the `bf:Nbn` of `14471164`, and it is what the `BNF ARK DISAGREES
+WITH bf:Nbn` warnings report. Until the harvest runs they are stored data
+errors, not source data errors.
+
+On the GND side, `trans_gnd_bnf_type` is new: it reads the entity subtype GND
+states in `075 $b` under `$2 gndspec` and sets `bnf_type` to `Formangabe GND`
+or `Sachbegriff GND`.
+
+IdRef goes first because the two harvests do not contribute the same thing.
+`bnf_type` is read by nothing outside the transformations, so the GND harvest
+leaves the IdRef side exactly the index step 4 already gave it. The IdRef
+harvest, on the other hand, rewrites `_association_identifier`, the field both
+sides look each other up by, adding the numbers the old rule dropped. Harvesting
+GND first would run every one of its lookups against an IdRef index still
+missing them. It would converge anyway, the IdRef harvest making the same links
+from its own side, but only for the records it actually rewrites, and `--md5`
+skips the rest.
+
+`--md5` stays safe on both: the checksum is computed on the transformed record,
+so the added identifiers and the new field change it and the record is written,
+while a record that really did not change is skipped. Each re-harvests a whole
+set and is long-running.
+
+Both have to run after the previous step, not before it. A harvest links every
 record it writes, and the association fields it looks the counterpart up by are
 written by the `before_record_index` signal, so they exist only for records
 indexed since. Harvesting first would search an index where no counterpart
 states its identifier yet, and link nothing.
 
-### 5. Verify
+### 6. Verify
 
 Via `uv run invenio shell`:
 
 ```python
 from rero_mef.concepts import ConceptMefRecord
+
 linked = ConceptMefRecord.search().filter("exists", field="idref").filter("exists", field="gnd")
 print(f"concept MEF: {ConceptMefRecord.count()}, with an idref and a gnd: {linked.count()}")
 ```
@@ -102,6 +165,7 @@ in `docker-services.yml` and the test fixtures. Flask-Caching 2.4 accepts both
 spellings, so a ConfigMap still stating `redis` keeps working and can be
 aligned whenever convenient. Nothing else needs a ConfigMap change, unlike
 v0.17.0.
+
 
 ## `v0.17.0` --> `v1.0.1`
 
