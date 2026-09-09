@@ -5,6 +5,9 @@
 Run the steps in order. Steps 2 and 3 belong together: the alembic revision
 refuses to start until the mappings of step 2 are in place.
 
+
+### 1. Put the new index template
+
 The shard and replica counts moved out of the twelve mapping files into a
 registered template, so that a cluster can override them without editing a
 mapping.
