@@ -59,8 +59,8 @@ the database cannot gain the field any other way; a reindex works from the
 stored JSON and never sees the MARC.
 
 ```console
-uv run invenio oaiharvester harvestname -n concepts.idref -f 1990-01-01 -5
-uv run invenio oaiharvester harvestname -n concepts.gnd -f 1990-01-01 -5
+uv run invenio oaiharvester harvestname -n concepts.idref -f 1990-01-01 -5 | tee /data/nfs/mef/harvest_concepts_idref.log
+uv run invenio oaiharvester harvestname -n concepts.gnd -f 1990-01-01 -5 | tee /data/nfs/mef/harvest_concepts_gnd.log
 ```
 
 `--md5` stays safe: the checksum is computed on the transformed record, so the
