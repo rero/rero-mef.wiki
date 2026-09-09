@@ -60,6 +60,8 @@ stored JSON and never sees the MARC.
 
 ```console
 uv run invenio oaiharvester harvestname -n concepts.gnd -f 1990-01-01 -5
+uv run invenio oaiharvester harvestname -n concepts.idref -f 1990-01-01 -5
+
 ```
 
 `--md5` stays safe: the checksum is computed on the transformed record, so the
