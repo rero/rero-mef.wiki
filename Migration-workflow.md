@@ -1,5 +1,110 @@
 # Migration workflow steps
 
+## v1.0.5 → v1.1.0
+
+Run the steps in order. Steps 2 and 3 belong together: the alembic revision
+refuses to start until the mappings of step 2 are in place.
+
+### 1. Put the new index template
+
+The shard and replica counts moved out of the twelve mapping files into a
+registered template, so that a cluster can override them without editing a
+mapping. `init` puts the templates first, and `--force` makes it skip the
+indexes that already exist.
+
+```console
+uv run invenio index init --force
+```
+
+A template applies only when an index is created, so this changes nothing about
+the existing indexes; their replica count was already lowered by hand on
+`mef.test` and `mef`. No index has to be rebuilt either, `number_of_shards`
+being unchanged.
+
+### 2. Add the concept association fields to the live mappings
+
+```console
+uv run invenio rero es index update-mapping
+```
+
+Only if that reports an error on `_association_level`: the index mapped the
+field dynamically as a text field, `put_mapping` cannot change the type of an
+existing field, and the index has to be rebuilt instead. A rebuild puts the
+template of step 1 as well.
+
+```console
+uv run invenio rero es index rebuild concepts_idref
+uv run invenio rero es index rebuild concepts_gnd
+uv run invenio rero es index rebuild concepts_rero
+```
+
+### 3. Upgrade alembic
+
+Revision `dcdc05a29568` reindexes the three concept sources, rebuilds the
+concept MEF records on the normalised BNF number and drops the ones left
+without entity. It drains the indexing queue in the same process, so this is
+long-running: start it detached, not in a deployment step that can time out.
+
+It refuses to start while a concept index does not map the association fields
+as its mapping file declares, and leaves itself unstamped when it does, so it
+can simply be run again after step 2.
+
+```console
+uv run invenio alembic upgrade
+```
+
+### 4. Re-harvest the GND concepts
+
+`trans_gnd_bnf_type` is new: it reads the entity subtype GND states in `075 $b`
+under `$2 gndspec` and sets `bnf_type` to `Formangabe GND` or `Sachbegriff
+GND`. Only a harvest runs the transformation again, so the records already in
+the database cannot gain the field any other way; a reindex works from the
+stored JSON and never sees the MARC.
+
+```console
+uv run invenio oaiharvester harvestname -n concepts.gnd -f 1990-01-01 -5
+```
+
+`--md5` stays safe: the checksum is computed on the transformed record, so the
+new field changes it and the record is written, while a record that really did
+not change is skipped. This re-harvests the whole set and is long-running.
+
+It has to run after the previous step, not before it. A harvest links every
+record it writes, and the association fields it looks the counterpart up by are
+written by the `before_record_index` signal, so they exist only for records
+indexed since. Harvesting first would search an index where no counterpart
+states its identifier yet, and link nothing.
+
+### 5. Verify
+
+Via `uv run invenio shell`:
+
+```python
+from rero_mef.concepts import ConceptMefRecord
+linked = ConceptMefRecord.search().filter("exists", field="idref").filter("exists", field="gnd")
+print(f"concept MEF: {ConceptMefRecord.count()}, with an idref and a gnd: {linked.count()}")
+```
+
+Re-applying the mappings reports one line per index, which is the quickest way
+to see that none of them drifted:
+
+```console
+uv run invenio rero es index update-mapping
+```
+
+### Nothing to do for
+
+The rest of the release is development-only: the docker and test stack, the
+`scripts/` changes, the generated development certificates and the lint
+updates.
+
+`fix: update invenio-cache and adapt variables` renamed the cache type,
+`INVENIO_CACHE_TYPE=redis` becoming `INVENIO_CACHE_TYPE=RedisCache`, but only
+in `docker-services.yml` and the test fixtures. Flask-Caching 2.4 accepts both
+spellings, so a ConfigMap still stating `redis` keeps working and can be
+aligned whenever convenient. Nothing else needs a ConfigMap change, unlike
+v0.17.0.
+
 ## `v0.17.0` --> `v1.0.1`
 
 #### all_mef alias
