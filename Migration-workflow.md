@@ -12,12 +12,6 @@ The shard and replica counts moved out of the twelve mapping files into a
 registered template, so that a cluster can override them without editing a
 mapping.
 
-Do not reach for `invenio index init` here, with or without `--force`: it also
-creates the indexes, and `--force` only passes `ignore=[400]` to the search
-client while the existing-index check in front of it is separate, so on an
-instance that already has its indexes it always ends in
-`IndexAlreadyExistsError`. Put the templates alone, via `uv run invenio shell`:
-
 ```python
 from invenio_search import current_search
 for name, response in current_search.put_templates():
