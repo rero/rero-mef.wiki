@@ -2,32 +2,21 @@
 
 ## v1.0.5 → v1.1.0
 
-Run the steps in order. Steps 2 and 3 belong together: the alembic revision
-refuses to start until the mappings of step 2 are in place.
+Run the steps in order.
 
 ### 1. Put the new index template
 
-The shard and replica counts moved out of the twelve mapping files into a
-registered template, so that a cluster can override them without editing a
-mapping.
-
-Do not reach for `invenio index init` here, with or without `--force`: it also
-creates the indexes, and `--force` only passes `ignore=[400]` to the search
-client while the existing-index check in front of it is separate, so on an
-instance that already has its indexes it always ends in
-`IndexAlreadyExistsError`. Put the templates alone, via `uv run invenio shell`:
+Shard and replica counts moved into a registered template. Do not use `invenio
+index init`: it also creates the indexes and fails on an existing instance. Via
+`uv run invenio shell`:
 
 ```python
 from invenio_search import current_search
-
 for name, response in current_search.put_templates():
     print(name, response)
 ```
 
-A template applies only when an index is created, so this changes nothing about
-the existing indexes; their replica count was already lowered by hand on
-`mef.test` and `mef`. No index has to be rebuilt either, `number_of_shards`
-being unchanged.
+No index has to be rebuilt.
 
 ### 2. Add the concept association fields to the live mappings
 
@@ -35,10 +24,7 @@ being unchanged.
 uv run invenio rero es index update-mapping
 ```
 
-Only if that reports an error on `_association_level`: the index mapped the
-field dynamically as a text field, `put_mapping` cannot change the type of an
-existing field, and the index has to be rebuilt instead. A rebuild puts the
-template of step 1 as well.
+Only if that reports an error on `_association_level`, rebuild instead:
 
 ```console
 uv run invenio rero es index rebuild concepts_idref
@@ -48,21 +34,13 @@ uv run invenio rero es index rebuild concepts_rero
 
 ### 3. Upgrade alembic
 
-Revision `dcdc05a29568` changes nothing in the database. It only checks that
-every concept index maps the association fields as its mapping file declares,
-and leaves itself unstamped when one does not, so it can simply be run again
-after step 2. It is quick.
-
 ```console
 uv run invenio alembic upgrade
 ```
 
-The data rebuild it guards is step 4, and the revision does not run it: alembic
-opens a transaction on the migration connection before the first revision runs
-and holds it until the last one returns, while a rebuild of this size never
-touches that connection for hours. The server closes a connection left idle in
-a transaction that long, and the rollback that follows throws away every record
-already committed.
+Revision `dcdc05a29568` changes nothing in the database. It only checks that
+the concept indexes map the association fields, and leaves itself unstamped
+when one does not, so it can be run again after step 2.
 
 ### 4. Rebuild the concept associations
 
@@ -70,74 +48,95 @@ already committed.
 uv run invenio utils rebuild-concept-association
 ```
 
-This reindexes the three concept sources, which is what fills the association
-fields, then rebuilds every concept MEF record on the normalised BNF number and
-drops the ones left without entity. It drains the indexing queue in the same
-process and runs for hours over hundreds of thousands of records: start it
-detached, not in a deployment step that can time out.
-
-Each record is committed on its own, so an interrupted run keeps everything it
-did. It prints the pid it stopped on and the command that resumes there, for
-instance:
+Reindexes the three concept sources, rebuilds every concept MEF record on the
+normalised BNF number, drops the ones left without entity. Long-running: start
+it detached. Each record is committed on its own; on failure it prints the pid
+and the command to resume, for instance:
 
 ```console
 uv run invenio utils rebuild-concept-association -t cidref -t cognd -t corero \
   --no-reindex --from-pid 175232768
 ```
 
-`--no-reindex` is what makes a resume cheap, and it is only correct once the
-reindex has run through: it is the reindex that writes the association fields
-the rebuild reads.
+`--no-reindex` is only correct once the reindex has run through.
 
 ### 5. Re-harvest the IdRef and then the GND concepts
-
-Both transformations changed, and only a harvest runs a transformation again:
-a reindex works from the stored JSON and never sees the MARC. Run them in this
-order, IdRef first; the reason is below.
 
 ```console
 uv run invenio oaiharvester harvestname -n concepts.idref -f 1990-01-01 -5
 uv run invenio oaiharvester harvestname -n concepts.gnd -f 1990-01-01 -5
 ```
 
-On the IdRef side, `trans_idref_identifier` and `trans_idref_relation_pid` now
-keep every `033` ark and every `035 $z` number instead of the latest of each.
-Neither field reliably carries a `$d`, so the old `max()` kept whichever
-happened to come last: a heading that absorbed several BNF records lost all
-their numbers but one, and the ark that survived can be the one naming a record
-whose number did not. `175232768` is such a record, left with the ark of
-`16730386` and the `bf:Nbn` of `14471164`, and it is what the `BNF ARK DISAGREES
-WITH bf:Nbn` warnings report. Until the harvest runs they are stored data
-errors, not source data errors.
+Only a harvest runs a transformation again; a reindex works from the stored
+JSON. IdRef first: it rewrites `_association_identifier`, the field both sides
+look each other up by, so the GND harvest then searches a correct index.
 
-On the GND side, `trans_gnd_bnf_type` is new: it reads the entity subtype GND
-states in `075 $b` under `$2 gndspec` and sets `bnf_type` to `Formangabe GND`
-or `Sachbegriff GND`.
+Both have to run after step 4, and both are long-running.
 
-IdRef goes first because the two harvests do not contribute the same thing.
-`bnf_type` is read by nothing outside the transformations, so the GND harvest
-leaves the IdRef side exactly the index step 4 already gave it. The IdRef
-harvest, on the other hand, rewrites `_association_identifier`, the field both
-sides look each other up by, adding the numbers the old rule dropped. Harvesting
-GND first would run every one of its lookups against an IdRef index still
-missing them. It would converge anyway, the IdRef harvest making the same links
-from its own side, but only for the records it actually rewrites, and `--md5`
-skips the rest.
+### 6. Actions in the harvest log
 
-`--md5` stays safe on both: the checksum is computed on the transformed record,
-so the added identifiers and the new field change it and the record is written,
-while a record that really did not change is skipped. Each re-harvests a whole
-set and is long-running.
+| action | meaning |
+|---|---|
+| `discard` | deleted at the source and never held here; nothing is created |
+| `delete` | held here, no longer named by the source; deleted with its MEF record |
 
-Both have to run after the previous step, not before it. A harvest links every
-record it writes, and the association fields it looks the counterpart up by are
-written by the `before_record_index` signal, so they exist only for records
-indexed since. Harvesting first would search an index where no counterpart
-states its identifier yet, and link nothing.
+Expect many discards: the IdRef window `2003-12-19` alone reports `create=3
+discard=2562`.
 
-### 6. Verify
+`delete` clears the `TAG: <tag> NOT FOUND` records the old transformations
+invented, so those need no separate cleanup. A record with a `relation_pid` is
+never deleted, and keeps the heading already stored.
 
-Via `uv run invenio shell`:
+These rules live in `create_or_update`, so the scheduled agent and place
+harvests report them too.
+
+### 7. Delete the tombstones already stored
+
+A tombstone that carries a real heading comes back `uptodate` and stays. On
+`mef.test`: 1937 `cidref`, 2525 `aidref`, 5601 `aggnd`, 46 `pidref`.
+`delete-deleted` skips those still used in RERO ILS and those with a
+`relation_pid`.
+
+```console
+python correct_mef.py utils delete-deleted -l delete_deleted.log
+python correct_mef.py utils delete-deleted -l delete_deleted.log --commit
+```
+
+One reporting run each for what the old code stranded:
+
+```console
+python correct_mef.py utils delete-without-access-point
+python correct_mef.py utils delete-empty-deleted-mef -a
+```
+
+Neither is routine maintenance any more.
+
+### 8. Verify
+
+```console
+uv run invenio rero es index update-mapping
+```
+
+Via `uv run invenio shell`, every line should report `0`:
+
+```python
+from rero_mef.agents import AgentMefRecord
+from rero_mef.concepts import ConceptMefRecord
+from rero_mef.places import PlaceMefRecord
+from rero_mef.utils import get_entity_search_class
+
+for pid_type in ("aidref", "aggnd", "agrero", "cidref", "cognd", "corero", "pidref", "plgnd"):
+    if search := get_entity_search_class(pid_type):
+        missing = search().query("bool", must_not=[{"exists": {"field": "authorized_access_point"}}]).count()
+        invented = search().query("match_phrase", authorized_access_point="NOT FOUND").count()
+        print(f"{pid_type}: no access point {missing}, invented {invented}")
+
+for mef_cls in (AgentMefRecord, ConceptMefRecord, PlaceMefRecord):
+    print(f"{mef_cls.__name__} without any entity: {len(list(mef_cls.get_all_pids_without_entities_and_viaf()))}")
+```
+
+`invented` counts a phrase, so two real GND agents named "File Not Found" and
+"Error 404 Band not Found. Musikgruppe" show up as well.
 
 ```python
 from rero_mef.concepts import ConceptMefRecord
@@ -146,26 +145,14 @@ linked = ConceptMefRecord.search().filter("exists", field="idref").filter("exist
 print(f"concept MEF: {ConceptMefRecord.count()}, with an idref and a gnd: {linked.count()}")
 ```
 
-Re-applying the mappings reports one line per index, which is the quickest way
-to see that none of them drifted:
-
-```console
-uv run invenio rero es index update-mapping
-```
-
 ### Nothing to do for
 
-The rest of the release is development-only: the docker and test stack, the
-`scripts/` changes, the generated development certificates and the lint
-updates.
+The rest of the release is development-only: docker and test stack, `scripts/`,
+generated certificates, lint updates.
 
-`fix: update invenio-cache and adapt variables` renamed the cache type,
-`INVENIO_CACHE_TYPE=redis` becoming `INVENIO_CACHE_TYPE=RedisCache`, but only
-in `docker-services.yml` and the test fixtures. Flask-Caching 2.4 accepts both
-spellings, so a ConfigMap still stating `redis` keeps working and can be
-aligned whenever convenient. Nothing else needs a ConfigMap change, unlike
-v0.17.0.
-
+`INVENIO_CACHE_TYPE=redis` became `RedisCache`, but only in
+`docker-services.yml` and the test fixtures. Flask-Caching 2.4 accepts both, so
+a ConfigMap stating `redis` keeps working.
 
 ## `v0.17.0` --> `v1.0.1`
 
