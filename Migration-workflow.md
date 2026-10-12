@@ -1,6 +1,6 @@
 # Migration workflow steps
 
-## v1.0.5 → v1.1.0
+## v1.0.5 → v1.1.1
 
 Run the steps in order.
 
