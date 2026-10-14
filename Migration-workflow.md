@@ -98,15 +98,15 @@ A tombstone that carries a real heading comes back `uptodate` and stays. On
 `relation_pid`.
 
 ```console
-python correct_mef.py utils delete-deleted -l delete_deleted.log
-python correct_mef.py utils delete-deleted -l delete_deleted.log --commit
+uv run /data/nfs/mef/scripts/correct_mef.py utils delete-deleted -l /data/nfs/mef/scripts/delete_deleted.log
+uv run /data/nfs/mef/scripts/ccorrect_mef.py utils delete-deleted -l /data/nfs/mef/scripts/delete_deleted.log --commit
 ```
 
 One reporting run each for what the old code stranded:
 
 ```console
-python correct_mef.py utils delete-without-access-point
-python correct_mef.py utils delete-empty-deleted-mef -a
+uv run /data/nfs/mef/scripts/ccorrect_mef.py utils delete-without-access-point
+uv run /data/nfs/mef/scripts/ccorrect_mef.py utils delete-empty-deleted-mef -a
 ```
 
 Neither is routine maintenance any more.
