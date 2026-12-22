@@ -1,4 +1,24 @@
 # Migration workflow steps
+## v1.1.1 -> v2.0.2
+
+### Reindex
+
+Open a `shell` on the docker machine.
+
+```bash
+uv run invenio index init
+uv run invenio index queue init purge
+uv run invenio utils all_mef_alias
+```
+
+Open a `console` on the docker machine.
+```python
+exec(open("/network/nfs/mef_common/scripts/mef_reindex_from_remote.py").read())
+preflight()          # read-only checks, plus one test document
+reindex_all()        # the copy, PARALLEL indexes at a time
+check_all()          # the counts again, at any time
+# reset_new()          # to start over: delete the indexes of mef-prod, create them empty
+```
 
 ## v1.0.5 → v1.1.1
 
