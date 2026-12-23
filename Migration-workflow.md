@@ -3,6 +3,86 @@
 ## v2.0.2 -> v2.1.0
 
 
+No index mapping changes and no alembic revision. Run the steps in order.
+
+### 1. Deploy
+
+Deploy the new image with rero-deploy. The `scheduler` service keeps its
+command: the configuration sets the database scheduler of rero-invenio-base.
+At its start, beat creates its `celery_*` tables in the database and stores
+the scheduled tasks. The OAI harvests and `viaf-refresh` are stored switched
+off.
+
+Open a `shell` on the docker machine and check:
+
+```bash
+uv run invenio rero scheduler info
+uv run invenio rero monitoring search-db-counts
+```
+
+### 2. Zabbix
+
+The monitoring routes were renamed (`es` → `search`), and the Zabbix
+templates now live in rero-invenio-base, under `zabbix/`.
+
+1. Import `rero_invenio_monitoring.yaml` and `rero_invenio_mef.yaml` once
+   (Data collection → Templates → Import). Do this only if it hasn't been done
+   yet: rero-ils and sonar keep the old templates until their own upgrade.
+2. On the host (`dockermefcopybrig`, later `mef-prod-app`), unlink **and
+   clear** `Invenio Monitoring` and `Invenio Monitoring MEF`, then link
+   `RERO Invenio` and `RERO Invenio MEF`. The new templates reuse the old item
+   keys, so linking them fails until the old items are cleared. Clearing drops
+   the history of the old items.
+3. Host macros:
+   * delete `{$INVENIO.SEARCH.NAME}`;
+   * keep `{$ADDRESS}`, `{$ACCESS_TOKEN}` and `{$WEB_API}` = `/api/agents/mef/`;
+   * on mef-copy only, set `{$SNAPSHOT.MONITOR}` = `0`: its snapshot
+     repository is the read-only copy of mef-prod's.
+
+The token and the `monitoring` role don't change.
+
+### 3. Delete the os-monitor indices
+
+The `os-monitor` task is gone, and Zabbix reads `/api/monitoring/search_nodes`
+instead. Delete its daily indices (`SEARCH` is a node of the cluster, e.g.
+`http://10.247.6.91:9200` for mef-copy):
+
+```bash
+curl -s "$SEARCH/_cat/indices/os-monitor-*?h=index" | xargs -I{} curl -s -XDELETE "$SEARCH/{}"
+```
+
+### 4. Switch the harvests from cron to the scheduler
+
+Do both parts in the same window, so that no source is harvested twice:
+
+1. Remove the harvest entries from the `compose_cron_jobs` of the host in
+   rero-deploy, and deploy it.
+2. Switch the scheduled harvests on:
+
+```bash
+uv run invenio rero scheduler enable-tasks -n harvest-agents-gnd -n harvest-agents-idref \
+  -n harvest-concepts-gnd -n harvest-concepts-idref -n harvest-places-gnd -n harvest-places-idref
+uv run invenio rero scheduler info
+```
+
+The switches are stored in the database: restarts and later deploys keep them.
+Leave `viaf-refresh` off on mef-copy. On mef-prod it replaces the
+`correct_mef.py` cron job.
+
+### 5. Renamed commands
+
+| v2.0.2 | v2.1.0 |
+| --- | --- |
+| `invenio monitoring es_db_counts` | `invenio rero monitoring search-db-counts` |
+| `invenio monitoring es_db_missing <type>` | `invenio rero monitoring search-db-missing <type>` |
+| `invenio utils tokens_create` | `invenio rero utils token-create` |
+| `invenio oaiharvester schedules` | `invenio rero scheduler info` |
+| `scripts/update` | removed, see INSTALL.md |
+
+`invenio monitoring mef_counts`, `dangling_pids` and `dangling_redirects`
+stay.
+
+
 ## v1.1.1 -> v2.0.2
 
 ### Reindex
